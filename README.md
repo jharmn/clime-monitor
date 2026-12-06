@@ -29,6 +29,7 @@ no VPN package and no open ports.
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
 - [Known limitations](#known-limitations)
+- [Roadmap](#roadmap)
 
 ## The display
 
@@ -82,6 +83,11 @@ inverted about every 0.6 s.
 | Power Dock (or any dock with an expansion header) | Power only; no software needed |
 
 A climed sensor must already publish to an MQTT broker that the Omega can reach.
+
+**Tested on** an Omega2+ with the OLED Expansion on a Power Dock, running Onion's OpenWrt 18.06.1
+firmware (kernel 4.14.81). It has run continuously and stably there, connected to a climed sensor
+through the embedded tailnet node. On that device it uses about 4.4 MB of RAM and about 4.5 MB of
+flash (the overlay filesystem compresses the 11 MB binary), so no SD card is needed.
 
 ## How it works
 
@@ -399,9 +405,39 @@ docker exec mq mosquitto_pub -t climed/greenhouse/telemetry \
 - Watches one climed device. Run a second instance with a different config to watch another.
 - tailscale-rs has no MagicDNS, so the broker must be given by tailnet IP.
 - No MQTT over TLS. Use the tailnet, which encrypts traffic.
-- Not yet run on real Omega hardware. The MIPS build has been tested end to end under qemu
-  against a Mosquitto broker. The OLED path uses the standard `ssd1306` driver with the
-  expansion's documented bus and address.
+
+## Roadmap
+
+Everything above the screen is plain Linux code (network, MQTT, alert state, config), and
+the UI draws into a 128×64 framebuffer that a pluggable output (`Screen` in
+`src/display.rs`) puts on a device. So most of these ideas are a new output or a new build target
+rather than a rewrite.
+
+### Raspberry Pi
+
+- [ ] **Pi + SSD1306 OLED.** Should already work: set `display.i2c_bus = 1` and enable I2C with
+      `raspi-config`. Still to do: a Pi build script (aarch64/armv6 musl, without the Omega's
+      soft-float workarounds), a systemd unit (adapt climed's), and docs.
+- [ ] **Other OLED controllers.** Add an SH1106 output (common 1.3" panels) with the `sh1106`
+      crate, selected by a new `display.driver` setting.
+- [ ] **Larger or colour panels** (e.g. SSD1351 128×128, SSD1322 256×64). Needs either the
+      128×64 layout centred or scaled, or a layout for the new size.
+
+### HDMI
+
+- [ ] **Linux framebuffer output** (`/dev/fb0`). Scale the 128×64 image up to the screen and add
+      colour (e.g. red while alerting). No desktop needed; works on Pi OS Lite.
+- [ ] **Full-resolution HDMI layout.** Large anti-aliased digits, colour alerts, and perhaps a
+      short temperature history graph. It would reuse the same network, MQTT and alert code.
+- [ ] *(Maybe)* A GUI toolkit front end (Slint or egui) for a more polished look, at the cost of
+      a graphics stack and redoing the drawing code.
+
+### Other ideas
+
+- [ ] Watch several climed devices (`climed/+`) on one screen, rotating between them or showing
+      the most recent.
+- [ ] Clean MQTT `DISCONNECT` on shutdown.
+- [ ] Optional periodic pixel shift to reduce OLED burn-in.
 
 ## License
 
