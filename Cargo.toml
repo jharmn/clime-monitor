@@ -1,0 +1,55 @@
+[package]
+name = "clime-monitor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "OLED monitor for climed: shows the latest temperature/humidity from MQTT on an Onion Omega2+ OLED Expansion, over an in-process tailscale-rs node"
+license = "MIT"
+repository = "https://github.com/jharmn/clime-monitor"
+publish = false
+
+[dependencies]
+# Userspace Tailscale node embedded in this process (no tailscaled). Same pinned commit as climed:
+# the API is pre-1.0 and changes between releases.
+tailscale = { git = "https://github.com/tailscale/tailscale-rs", rev = "ba4cd06dcc021b256899a4336096d4241b92804b", optional = true }
+url = { version = "2", optional = true }
+
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal", "fs", "io-util", "sync", "net"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+bytes = "1"
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "env"] }
+
+# MQTT 3.1.1 packet codec only; we drive it over a tailnet TCP stream (see src/mqtt.rs).
+rumqttc = { version = "0.25", default-features = false }
+
+# Drawing. The OLED driver itself is Linux-only (below); rendering also works off-device for the
+# terminal preview.
+embedded-graphics = "0.8"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+linux-embedded-hal = { version = "0.5", default-features = false, features = ["i2c"] }
+ssd1306 = "0.10"
+
+[features]
+default = ["tailscale"]
+tailscale = ["dep:tailscale", "dep:url"]
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

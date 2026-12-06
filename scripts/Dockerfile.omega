@@ -1,0 +1,19 @@
+# Cross toolchain for the Onion Omega2/Omega2+ (MT7688: MIPS32r2 LE, no FPU, OpenWrt/musl).
+#
+# Everything must be soft-float: Onion's kernel has no FPU emulation, so a single hard-float
+# instruction is a SIGILL. Prebuilt mipsel musl toolchains (e.g. rust-musl-cross) are hard-float,
+# so instead zig supplies a soft-float musl and acts as C compiler/linker (for aws-lc-sys in
+# tailscale-rs), and nightly `-Zbuild-std` compiles std for the tier-3 Rust target.
+FROM rust:1-bookworm
+
+ARG ZIG_VERSION=0.14.1
+ARG NIGHTLY=nightly
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3-pip cmake clang libclang-dev file binutils-multiarch qemu-user \
+ && rm -rf /var/lib/apt/lists/*
+RUN pip3 install --break-system-packages "ziglang==${ZIG_VERSION}" cargo-zigbuild
+# build-std has no prebuilt target libdir; create it so the linker doesn't warn.
+RUN rustup toolchain install "${NIGHTLY}" --profile minimal --component rust-src \
+ && rustup default "${NIGHTLY}" \
+ && mkdir -p "$(rustc --print sysroot)/lib/rustlib/mipsel-unknown-linux-musl/lib"

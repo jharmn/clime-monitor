@@ -1,0 +1,45 @@
+# Copy to /etc/clime-monitor/config.toml on the Omega (or pass any path with --config).
+
+[monitor]
+# Tailnet hostname and MQTT client id.
+name = "clime-monitor"
+
+# Join the tailnet in-process (tailscale-rs). Remove this whole section to use the OS network
+# instead (e.g. a broker on the same LAN).
+[tailscale]
+# Auth key from https://login.tailscale.com/admin/settings/keys. Used only for first
+# registration (or if the node's identity later expires). A pre-approved, tagged key is best.
+auth_key = "tskey-auth-REPLACE_ME"
+# tags = ["tag:display"]
+# hostname = "clime-monitor"                              # default: monitor.name
+# state_file = "/etc/clime-monitor/tailscale_state.json"  # default: next to this file
+# ephemeral = false
+# control_url = "https://headscale.example.com"           # default: Tailscale
+
+[mqtt]
+# With [tailscale]: the broker's tailnet IP (no MagicDNS in tailscale-rs yet).
+broker_address = "100.64.0.1"
+port = 1883
+# The climed device to watch: climed's mqtt.topic_prefix, climed/<device.name> by default.
+topic_prefix = "climed/greenhouse"
+# username = "monitor"
+# password = "..."
+# keep_alive_secs = 60
+
+[display]
+# i2c_bus = 0             # /dev/i2c-0 is the Omega2 expansion header
+# i2c_address = 0x3c      # OLED Expansion
+# contrast = 143          # 0-255
+# rotate_180 = false
+# stale_after_secs = 300  # flag the reading as stale after this long without telemetry
+# units = "celsius"       # or "fahrenheit"; screen only, climed always reports °C
+
+# Optional local alert limits. climed's own temp_high/temp_low alerts are always shown as well,
+# but they aren't retained, so after a restart the monitor only learns of an ongoing alert at
+# climed's next hourly reminder. Local limits apply from the first reading. Set them to match
+# climed's [thresholds] if you want both to agree.
+[thresholds]
+temp_max_c = 30.0          # or temp_max_f = 86.0
+temp_min_c = 5.0           # or temp_min_f = 41.0
+# hysteresis_c = 0.5       # in °C (0.5 °C ≈ 0.9 °F)
+# climed_alerts = true     # also alert on climed's own temp_high/temp_low (climed's limits)
