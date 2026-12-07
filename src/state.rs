@@ -26,7 +26,8 @@ pub enum TempAlert {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Reading {
     pub temperature_c: f64,
-    pub humidity_pct: f64,
+    /// `None` when climed's sensor has no humidity sensor (BMP280).
+    pub humidity_pct: Option<f64>,
     pub received: Instant,
 }
 
@@ -56,7 +57,7 @@ pub struct Snapshot {
 pub enum Message {
     Telemetry {
         temperature_c: f64,
-        humidity_pct: f64,
+        humidity_pct: Option<f64>,
     },
     Status {
         online: bool,
@@ -80,7 +81,9 @@ pub enum ParseError {
 #[derive(Deserialize)]
 struct TelemetryPayload {
     temperature_c: f64,
-    humidity_pct: f64,
+    /// climed omits this with a BMP280.
+    #[serde(default)]
+    humidity_pct: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -272,7 +275,16 @@ mod tests {
             Message::parse(P, "climed/gh/telemetry", t).unwrap(),
             Message::Telemetry {
                 temperature_c: 21.47,
-                humidity_pct: 48.3
+                humidity_pct: Some(48.3)
+            }
+        );
+        // A BMP280 has no humidity sensor, so climed leaves the field out.
+        let t = br#"{"temperature_c":21.47,"pressure_hpa":1012.6,"device":"gh","ts":1}"#;
+        assert_eq!(
+            Message::parse(P, "climed/gh/telemetry", t).unwrap(),
+            Message::Telemetry {
+                temperature_c: 21.47,
+                humidity_pct: None
             }
         );
         let s = br#"{"state":"offline","version":"0.1.0","tailnet_ip":null}"#;
@@ -357,7 +369,7 @@ mod tests {
             s.apply(
                 Message::Telemetry {
                     temperature_c: 31.6,
-                    humidity_pct: 40.0,
+                    humidity_pct: Some(40.0),
                 },
                 now,
             );
@@ -393,7 +405,7 @@ mod tests {
         let mut s = Snapshot::new("gh".into(), thresholds());
         let tel = |t| Message::Telemetry {
             temperature_c: t,
-            humidity_pct: 50.0,
+            humidity_pct: Some(50.0),
         };
         s.apply(tel(25.0), now);
         assert_eq!(s.alert(), None);

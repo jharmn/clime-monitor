@@ -79,7 +79,7 @@ pub async fn demo(screen: ScreenFactory, shutdown: impl Future<Output = ()>) {
                 s.apply(
                     Message::Telemetry {
                         temperature_c: (temp * 100.0).round() / 100.0,
-                        humidity_pct: (hum * 10.0).round() / 10.0,
+                        humidity_pct: Some((hum * 10.0).round() / 10.0),
                     },
                     Instant::now(),
                 );

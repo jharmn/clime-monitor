@@ -28,7 +28,7 @@ use embedded_graphics::{
 
 use crate::{
     display::{Frame, WIDTH},
-    state::{Link, Snapshot, TempAlert},
+    state::{Link, Reading, Snapshot, TempAlert},
 };
 
 pub const FRAME_INTERVAL: Duration = Duration::from_millis(200);
@@ -87,7 +87,11 @@ pub fn render(s: &Snapshot, now: Instant, tick: u64, stale_after: Duration) -> F
     text(&mut f, &temp, 0, TEMP_Y, temp_style);
 
     let hum = match s.reading {
-        Some(r) => format!("{:.1}%", r.humidity_pct),
+        Some(Reading {
+            humidity_pct: Some(h), ..
+        }) => format!("{h:.1}%"),
+        // climed has a BMP280: there is no humidity to show.
+        Some(_) => "RH n/a".into(),
         None => "--.-%".into(),
     };
     text(&mut f, &hum, 0, HUM_Y, style(&FONT_9X15));
@@ -309,10 +313,7 @@ fn human(d: Duration) -> String {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::{
-        config::Thresholds,
-        state::{Message, Reading},
-    };
+    use crate::{config::Thresholds, state::Message};
 
     fn snapshot(temp: f64) -> Snapshot {
         let mut s = Snapshot::new(
@@ -328,7 +329,7 @@ mod tests {
         s.apply(
             Message::Telemetry {
                 temperature_c: temp,
-                humidity_pct: 48.3,
+                humidity_pct: Some(48.3),
             },
             Instant::now(),
         );
@@ -364,6 +365,15 @@ mod tests {
                 "every frame should differ at {temp}"
             );
         }
+    }
+
+    #[test]
+    fn missing_humidity_renders_and_differs() {
+        let mut s = snapshot(21.0);
+        let now = Instant::now();
+        let with = render(&s, now, 0, Duration::from_secs(300));
+        s.reading.as_mut().unwrap().humidity_pct = None;
+        assert!(render(&s, now, 0, Duration::from_secs(300)) != with);
     }
 
     #[test]
